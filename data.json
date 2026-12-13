@@ -1,0 +1,26 @@
+[
+    {
+        "name": "akarsh",
+        "age": 23,
+        "email": "akarsh22@gmail.com",
+        "pin": 1234,
+        "accountNo.": "1234",
+        "balance": 0
+    },
+    {
+        "name": "harsh ",
+        "age": 26,
+        "email": "harsh77@gamil.com",
+        "pin": 3333,
+        "accountNo.": "F9#8qB7",
+        "balance": 5000
+    },
+    {
+        "name": "NITYA TYAGI",
+        "age": 22,
+        "email": "nityatyagi785@gmail.com",
+        "pin": "5678",
+        "accountNo.": "i46nB7!",
+        "balance": 10000
+    }
+]
