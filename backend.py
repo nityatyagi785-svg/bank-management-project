@@ -1,203 +1,167 @@
-import json 
+import json
 import random
-import string 
-from pathlib import Path 
-
-
+import string
+from pathlib import Path
 
 
 class Bank:
-    database = 'data.json'
-    data = []
 
-    try:
-        if Path(database).exists():
-            with open(database) as fs:
-                data = json.loads(fs.read())
-        else:
-            print("no such file exist ")
-    except Exception as err:
-        print(f"an exception occured as {err}")
+    database = Path(__file__).with_name("data.json")
 
+    def __init__(self):
+        self.data = self.load_data()
 
-    @classmethod
-    def __update(cls):
-        with open(cls.database,'w') as fs:
-            fs.write(json.dumps(Bank.data))
+    # Load existing data
+    def load_data(self):
 
-    @classmethod
-    def __accountgenerate(cls):
-        alpha = random.choices(string.ascii_letters,k = 3)
-        num = random.choices(string.digits,k= 3)
-        spchar = random.choices("!@#$%^&*",k = 1)
-        id = alpha + num + spchar
-        random.shuffle(id)
-        return "".join(id)       
+        if not self.database.exists():
+            self.database.write_text("[]")
 
+        try:
+            with open(self.database, "r") as fs:
+                return json.load(fs)
 
-    def Createaccount(self):
+        except (json.JSONDecodeError, OSError):
+            return []
+
+    # Save data
+    def update_data(self):
+
+        with open(self.database, "w") as fs:
+            json.dump(self.data, fs, indent=4)
+
+    # Generate unique account number
+    def account_generate(self):
+
+        while True:
+
+            alpha = random.choices(string.ascii_letters, k=3)
+            num = random.choices(string.digits, k=3)
+            spchar = random.choices("!@#$%^&*", k=1)
+
+            account = alpha + num + spchar
+            random.shuffle(account)
+
+            account = "".join(account)
+
+            if not any(
+                user["accountNo."] == account
+                for user in self.data
+            ):
+                return account
+
+    # Create account
+    def Createaccount(self, name, age, email, pin):
+
+        if not name.strip() or not email.strip():
+            raise ValueError("Name and email are required.")
+
+        if age < 18:
+            raise ValueError("You must be at least 18 years old.")
+
+        if not pin.isdigit() or len(pin) != 4:
+            raise ValueError("PIN must contain exactly 4 digits.")
+
+        if "@" not in email or "." not in email:
+            raise ValueError("Enter a valid email address.")
+
         info = {
-            "name": input("Tell your name :- "),
-            "age" : int(input("tell your age :- ")),
-            "email": input("tell your email :- "),
-            "pin": int(input("tell your 4 number pin :- ")),
-            "accountNo." : Bank.__accountgenerate(),
-            "balance" : 0
+            "name": name.strip(),
+            "age": age,
+            "email": email.strip(),
+            "pin": pin,
+            "accountNo.": self.account_generate(),
+            "balance": 0
         }
-        if info['age'] < 18  or len(str(info['pin'])) != 4:
-            print("sorry you cannot create your account")
-        else:
-            print("account has been created successfully")
-            for i in info:
-                print(f"{i} : {info[i]}")
-            print("please note down your account number")
 
-            Bank.data.append(info)
+        self.data.append(info)
+        self.update_data()
 
-            Bank.__update()
-        
+        return info
 
-    def depositmoney(self):
-        accnumber = input("please tell your account number ")
-        pin = int(input("please tell your pin aswell "))
+    # Authenticate user
+    def authenticate(self, accnumber, pin):
 
-        userdata = [i for i in Bank.data if i['accountNo.'] == accnumber and i['pin'] == pin]
+        for user in self.data:
 
-        if userdata == False:
-            print("soory no data found")
-        
-        else:
-            amount = int(input("how much you want to depoit "))
-            if amount  > 10000 or amount < 0:
-                print("sorry the amount is too much you can deposit below 10000 and above 0")
+            if (
+                user["accountNo."] == accnumber
+                and str(user["pin"]) == str(pin)
+            ):
+                return user
 
-            else:
-                userdata[0]['balance'] += amount
-                Bank.__update()
-                print("Amount deposited successfully ")
+        return None
 
-    
-    def withdrawmoney(self):
-        accnumber = input("please tell your account number ")
-        pin = int(input("please tell your pin aswell "))
+    # Deposit money
+    def depositmoney(self, user, amount):
 
-        userdata = [i for i in Bank.data if i['accountNo.'] == accnumber and i['pin'] == pin]
+        if amount <= 0:
+            raise ValueError("Amount must be greater than zero.")
 
-        if userdata == False:
-            print("soory no data found")
-        
-        else:
-            amount = int(input("how much you want to withdraw "))
-            if userdata[0]['balance']  < amount:
-                print("soory you dont have that much money")
-              
-            else:
-                
-                userdata[0]['balance'] -= amount
-                Bank.__update()
-                print("Amount withdrew successfully ")
+        if amount > 10000:
+            raise ValueError("Maximum deposit limit is ₹10,000.")
 
+        user["balance"] += amount
 
-    def showdetails(self):
+        self.update_data()
 
-        accnumber = input("please tell your account number ")
-        pin = int(input("please tell your pin aswell "))
+        return user["balance"]
 
-        userdata = [i for i in Bank.data if i['accountNo.'] == accnumber and i['pin'] == pin]
-        print("your information are \n\n\n")
-        for i in userdata[0]:
-            print(f"{i} : {userdata[0][i]}")
+    # Withdraw money
+    def withdrawmoney(self, user, amount):
 
+        if amount <= 0:
+            raise ValueError("Amount must be greater than zero.")
 
-    def updatedetails(self):
-        accnumber = input("please tell your account number ")
-        pin = int(input("please tell your pin aswell "))
+        if user["balance"] < amount:
+            raise ValueError("Insufficient account balance.")
 
-        userdata = [i for i in Bank.data if i['accountNo.'] == accnumber and i['pin'] == pin]
+        user["balance"] -= amount
 
-        if userdata == False:
-            print("no such user found ")
-        
-        else:
-            print("you cannot change the age, account number, balance")
+        self.update_data()
 
-            print("Fill the details for change or leave it empty if no change")
+        return user["balance"]
 
-            newdata = {
-                "name": input("please tell new name or press enter : "),
-                "email":input("please tell your new Email or press enter to skip :"),
-                "pin": input("enter new Pin or press enter to skip: ")
-            }
+    # Show account details
+    def showdetails(self, user):
 
-            if newdata["name"] == "":
-                newdata["name"] = userdata[0]['name']
-            if newdata["email"] == "":
-                newdata["email"] = userdata[0]['email']
-            if newdata["pin"] == "":
-                newdata["pin"] = userdata[0]['pin']
-            
-            newdata['age'] = userdata[0]['age']
+        return {
+            "name": user["name"],
+            "age": user["age"],
+            "email": user["email"],
+            "accountNo.": user["accountNo."],
+            "balance": user["balance"]
+        }
 
-            newdata['accountNo.'] = userdata[0]['accountNo.']
-            newdata['balance'] = userdata[0]['balance']
-            
-            if type(newdata['pin']) == str:
-                newdata['pin'] = int(newdata['pin'])
-            
+    # Update account details
+    def updatedetails(
+        self, user, name, email, new_pin=""
+    ):
 
-            for i in newdata:
-                if newdata[i] == userdata[0][i]:
-                    continue
-                else:
-                    userdata[0][i] = newdata[i]
+        if not name.strip() or not email.strip():
+            raise ValueError("Name and email cannot be empty.")
 
-            Bank.__update()
-            print("details updated successfully")
+        if "@" not in email or "." not in email:
+            raise ValueError("Enter a valid email address.")
 
+        if new_pin and (
+            not new_pin.isdigit() or len(new_pin) != 4
+        ):
+            raise ValueError("New PIN must contain exactly 4 digits.")
 
-    def Delete(self):
-        accnumber = input("please tell your account number ")
-        pin = int(input("please tell your pin aswell "))
+        user["name"] = name.strip()
+        user["email"] = email.strip()
 
-        userdata = [i for i in Bank.data if i['accountNo.'] == accnumber and i['pin'] == pin]
+        if new_pin:
+            user["pin"] = new_pin
 
-        if userdata == False:
-            print("sorry no such data exist ")
-        else:
-            check = input("press y if you actually want to delete the account or press n")
-            if check == 'n' or check == "N":
-                print("bypassed")
-            else:
-                index = Bank.data.index(userdata[0])
-                Bank.data.pop(index)
-                print("account deleted successfully ")
-                Bank.__update()
-                
+        self.update_data()
 
-user =Bank()
-print("press 1 for creating an account")
-print("press 2 for Deposititing the money in the bank ")
-print("press 3 for withdrawing the money ")
-print("press 4 for details ")
-print("press 5 for updating the details")
-print("press 6 for deleting your account")
+    # Delete account
+    def Delete(self, user):
 
-check = int(input("tell your response :- "))
+        self.data.remove(user)
 
-if check == 1:
-    user.Createaccount()
+        self.update_data()
 
-if check == 2:
-    user.depositmoney()    
-
-if check == 3:
-    user.withdrawmoney()
-
-if check == 4:
-    user.showdetails()
-
-if check == 5:
-    user.updatedetails()    
-
-if check == 6:
-    user.Delete()  
+        return True

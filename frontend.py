@@ -1,5 +1,5 @@
 import streamlit as st
-from backend2 import Bank
+from backend import Bank
 
 # ---------------- PAGE CONFIGURATION ----------------
 
